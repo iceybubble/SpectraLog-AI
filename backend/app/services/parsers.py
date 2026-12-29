@@ -67,7 +67,7 @@ KEYWORD_RULES: list[tuple[re.Pattern[str], str, str]] = [
     (re.compile(r"permission (granted|requested)|requested permission", re.I), "permission_change", "info"),
     (re.compile(r"telnet|default credential", re.I), "iot_remote_access", "warning"),
     (re.compile(r"firmware", re.I), "firmware_change", "warning"),
-    (re.compile(r"assumerole|putbucketpolicy|attachuserpolicy|createaccesskey|iam", re.I), "iam_change", "warning"),
+    (re.compile(r"assumerole|putbucketpolicy|attachuserpolicy|createaccesskey|(create|delete|update|attach|detach|put)w*(user|role|policy|group|loginprofile)", re.I), "iam_change", "warning"),
     (re.compile(r"getobject|download|exfil|upload", re.I), "data_transfer", "info"),
     (re.compile(r"connect(ion|ed)? to|outbound|dns query|tcp|udp", re.I), "network", "info"),
     (re.compile(r"process|exec|spawn|started", re.I), "process", "info"),
@@ -193,6 +193,8 @@ def parse_json_record(record: dict[str, Any], source_hint: str | None = None) ->
     meta.update({k: v for k, v in record.items() if k not in known and not k.startswith("_")})
     if record.get("id"):
         meta["original_id"] = record["id"]  # never let collectors choose (and overwrite) evidence ids
+    if record.get("eventName"):
+        meta["event_name"] = record["eventName"]
     source = normalize_source(record.get("source") or source_hint, default="cloud" if "eventName" in record else "server")
     return build_log(
         message=str(message),
