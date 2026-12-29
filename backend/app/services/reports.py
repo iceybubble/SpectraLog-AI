@@ -61,8 +61,11 @@ def to_json(report: dict[str, Any]) -> bytes:
     return json.dumps(report, indent=2, default=str).encode()
 
 
+FORMULA_PREFIXES = ("=", "+", "-", "@", chr(9), chr(13))
+
+
 def _cell(value: Any) -> Any:
-    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "	", ""):
+    if isinstance(value, str) and value[:1] in FORMULA_PREFIXES:
         return "'" + value  # neutralise spreadsheet formulas from attacker-controlled log text
     return value
 

@@ -27,8 +27,8 @@ async def lifespan(_app: FastAPI):
     log.info("Connecting to Elasticsearch (%s) and MongoDB (%s)...", settings.elasticsearch_url,
              settings.mongodb_uri.split("@")[-1])
     repo.connect(settings.elasticsearch_wait_seconds)  # raises -> server does not start without the datastores
-    ensure_default_users()
     check_auth_settings()
+    ensure_default_users()
     get_engine().load()
     if settings.seed_demo_data:
         result = seed(repo, settings.seed_log_count, settings.seed_days)
