@@ -62,8 +62,7 @@ def ingest(repo: Repository, records: list[Any], *, collector: str | None = None
     if not parsed:
         return {"batch_id": "", "accepted": 0, "rejected": len(errors), "batch_hash": "", "chain_hash": "",
                 "alerts_created": 0, "alert_ids": [], "errors": errors[:50]}
-    record = custody.seal_batch(repo, parsed, collector)
-    repo.bulk_index("logs", parsed)
+    record = custody.seal_batch(repo, parsed, collector, store=lambda: repo.bulk_index("logs", parsed))
     alerts = run_detection(repo, parsed) if detect and get_settings().detection_enabled else []
     return {
         "batch_id": record["batch_id"],

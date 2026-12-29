@@ -1,5 +1,7 @@
 """Chain of custody: SHA-256 per log, per batch, and a hash chain linking every batch."""
 
+from collections.abc import Callable
+
 import hashlib
 import json
 import threading
@@ -35,8 +37,12 @@ def _last_record(repo: Repository) -> dict[str, Any] | None:
     return items[0] if items else None
 
 
-def seal_batch(repo: Repository, logs: list[dict[str, Any]], collector: str | None) -> dict[str, Any]:
-    """Hash logs in place (sha256, batch_id) and append a custody record to the chain."""
+def seal_batch(repo: Repository, logs: list[dict[str, Any]], collector: str | None,
+               store: Callable[[], None] | None = None) -> dict[str, Any]:
+    """Hash logs in place (sha256, batch_id), run `store`, then append a custody record to the chain.
+
+    The record is only written if `store` succeeds, so failed writes never leave dangling batches.
+    """
     with _lock:
         hashes = []
         record_id = new_id("batch")
@@ -47,6 +53,8 @@ def seal_batch(repo: Repository, logs: list[dict[str, Any]], collector: str | No
         last = _last_record(repo)
         previous = last["chain_hash"] if last else GENESIS
         sequence = (last.get("sequence", 0) + 1) if last else 1
+        if store:
+            store()
         bh = batch_hash(hashes)
         record = {
             "id": record_id,
