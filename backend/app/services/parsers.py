@@ -191,6 +191,8 @@ def parse_json_record(record: dict[str, Any], source_hint: str | None = None) ->
     message = message or json.dumps(record, default=str)[:500]
     meta = dict(record.get("metadata") or {})
     meta.update({k: v for k, v in record.items() if k not in known and not k.startswith("_")})
+    if record.get("id"):
+        meta["original_id"] = record["id"]  # never let collectors choose (and overwrite) evidence ids
     source = normalize_source(record.get("source") or source_hint, default="cloud" if "eventName" in record else "server")
     return build_log(
         message=str(message),
@@ -202,7 +204,6 @@ def parse_json_record(record: dict[str, Any], source_hint: str | None = None) ->
         user=_flat(_pick(record, "user")),
         ip_address=_flat(_pick(record, "ip_address")),
         metadata=meta,
-        log_id=record.get("id"),
     )
 
 
