@@ -15,7 +15,9 @@ import ReactECharts from 'echarts-for-react';
 import { Link } from 'react-router-dom';
 import { format } from 'date-fns';
 import { WorldThreatMap } from '@/components/threatmap/WorldThreatMap';
-import { DEMO_GEO_ORIGINS, filterByRegion, colorForSeverity } from '@/data/geoOrigins';
+import { useQuery } from '@tanstack/react-query';
+import { filterByRegion, colorForSeverity } from '@/data/geoOrigins';
+import { intelApi } from '@/services/api';
 import type { GeoOriginPoint } from '@/data/geoOrigins';
 import { SOC } from '@/theme/socTokens';
 
@@ -30,21 +32,27 @@ const cardStyle = {
 export const ThreatMap = () => {
   const [region, setRegion] = useState<string | undefined>(undefined);
 
-  const points = useMemo(() => filterByRegion(DEMO_GEO_ORIGINS, region), [region]);
+  const { data: origins = [] } = useQuery({
+    queryKey: ['threat-origins'],
+    queryFn: intelApi.getThreatOrigins,
+    refetchInterval: 30000,
+  });
+
+  const points = useMemo(() => filterByRegion(origins, region), [origins, region]);
 
   const sourceTotals = useMemo(() => {
     const m = new Map<string, number>();
-    for (const p of DEMO_GEO_ORIGINS) {
+    for (const p of origins) {
       m.set(p.source, (m.get(p.source) ?? 0) + p.count);
     }
     return [...m.entries()].map(([name, value]) => ({ name, value }));
-  }, []);
+  }, [origins]);
 
   const donutOption = useMemo(
     () => ({
       backgroundColor: 'transparent',
       title: {
-        text: `${DEMO_GEO_ORIGINS.reduce((s, p) => s + p.count, 0).toLocaleString()}`,
+        text: `${origins.reduce((s, p) => s + p.count, 0).toLocaleString()}`,
         subtext: 'Total events',
         left: 'center',
         top: '38%',
@@ -73,7 +81,7 @@ export const ThreatMap = () => {
         },
       ],
     }),
-    [sourceTotals]
+    [origins, sourceTotals]
   );
 
   const columns = [
@@ -160,7 +168,7 @@ export const ThreatMap = () => {
                 style={{ minWidth: 200 }}
                 value={region}
                 onChange={setRegion}
-                options={DEMO_GEO_ORIGINS.map((p) => ({
+                options={origins.map((p) => ({
                   value: p.iso2,
                   label: `${p.country} (${p.iso2})`,
                 }))}

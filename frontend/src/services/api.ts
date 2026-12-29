@@ -11,6 +11,8 @@ import type {
   PaginatedResponse,
   LogSearchBody,
 } from '@/types';
+import { DEMO_GEO_ORIGINS } from '@/data/geoOrigins';
+import type { GeoOriginPoint } from '@/data/geoOrigins';
 import {
   isMockMode,
   mockDashboardMetrics,
@@ -212,6 +214,54 @@ export const enrichmentApi = {
     const response = await api.get(
       `/api/v1/enrichment/threat-intel/${indicator}`
     );
+    return response.data;
+  },
+};
+
+export interface AffectedAsset {
+  id: string;
+  hostname: string;
+  type: string;
+  region: string;
+  risk: number;
+  status: 'Healthy' | 'Investigating' | 'Compromised';
+  last_seen: string;
+  open_alerts?: number;
+}
+
+interface ThreatOriginDto {
+  country: string;
+  iso2: string;
+  lng: number;
+  lat: number;
+  count: number;
+  sample_ip: string;
+  source: string;
+  severity: GeoOriginPoint['severity'];
+  last_seen: string;
+}
+
+// Threat map / assets API
+export const intelApi = {
+  getThreatOrigins: async (): Promise<GeoOriginPoint[]> => {
+    if (mock) return DEMO_GEO_ORIGINS;
+    const response = await api.get<ThreatOriginDto[]>('/api/v1/threat-map/origins');
+    return response.data.map((o) => ({
+      country: o.country,
+      iso2: o.iso2,
+      lng: o.lng,
+      lat: o.lat,
+      count: o.count,
+      sampleIp: o.sample_ip,
+      source: o.source,
+      severity: o.severity,
+      lastSeen: o.last_seen,
+    }));
+  },
+
+  getAffectedAssets: async (): Promise<AffectedAsset[] | null> => {
+    if (mock) return null;
+    const response = await api.get<AffectedAsset[]>('/api/v1/assets/affected');
     return response.data;
   },
 };

@@ -183,7 +183,7 @@ class IngestRecord(BaseModel):
 
 
 class IngestRequest(BaseModel):
-    records: list[dict[str, Any]] = Field(default_factory=list)
+    records: list[Any] = Field(default_factory=list)  # dicts (JSON events) or raw log lines
     collector: str | None = None
     format: str | None = None
     source: str | None = None

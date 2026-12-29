@@ -1,13 +1,15 @@
 import { Typography, Table, Tag, Progress, Space } from 'antd';
 import { DesktopOutlined } from '@ant-design/icons';
+import { useQuery } from '@tanstack/react-query';
 import { SOC } from '@/theme/socTokens';
+import { intelApi } from '@/services/api';
 
 const { Title, Paragraph } = Typography;
 
 interface AssetRow {
   id: string;
   hostname: string;
-  type: 'Endpoint' | 'Server' | 'Network' | 'Cloud';
+  type: string;
   region: string;
   risk: number;
   status: 'Healthy' | 'Investigating' | 'Compromised';
@@ -60,6 +62,22 @@ const statusColor: Record<AssetRow['status'], string> = {
 };
 
 export const AffectedSystems = () => {
+  const { data: assets, isLoading } = useQuery({
+    queryKey: ['affected-assets'],
+    queryFn: intelApi.getAffectedAssets,
+    refetchInterval: 30000,
+  });
+  const rows: AssetRow[] =
+    assets?.map((a) => ({
+      id: a.id,
+      hostname: a.hostname,
+      type: a.type,
+      region: a.region,
+      risk: a.risk,
+      status: a.status,
+      lastSeen: new Date(a.last_seen).toLocaleString(),
+    })) ?? MOCK_ASSETS;
+
   return (
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
       <div>
@@ -68,14 +86,15 @@ export const AffectedSystems = () => {
           Affected systems — asset status
         </Title>
         <Paragraph type="secondary" style={{ marginBottom: 0 }}>
-          Placeholder inventory until your CMDB or agent telemetry is wired (sitemap: Affected System →
-          Asset Status).
+          Devices with alerts from the SpectraLog backend, ranked by risk score (falls back to a demo
+          inventory in mock mode).
         </Paragraph>
       </div>
 
       <Table<AssetRow>
         rowKey="id"
-        dataSource={MOCK_ASSETS}
+        dataSource={rows}
+        loading={isLoading}
         pagination={false}
         columns={[
           { title: 'Asset', dataIndex: 'hostname', key: 'h' },
