@@ -65,7 +65,10 @@ def chat(body: CopilotChat, r=Depends(repo), user=Depends(require("copilot:use")
                 "recommendations": inv["recommendations"], "xai": exp, "source": inv["source"]}
     if "report" in msg:
         ids = [body.alert_id] if body.alert_id else []
-        rep = reports.build(r, alert_ids=ids, case_id=body.case_id, generated_by=user["username"])
+        try:
+            rep = reports.build(r, alert_ids=ids, case_id=body.case_id, generated_by=user["username"])
+        except LookupError as exc:
+            raise HTTPException(404, str(exc)) from exc
         return {"intent": "generate_report", "answer": rep["executive_summary"], "report": rep,
                 "download": {"method": "POST", "url": "/api/v1/reports",
                              "body": {"alert_ids": ids, "case_id": body.case_id, "format": "pdf"}}}
