@@ -198,7 +198,9 @@ def parse_json_record(record: dict[str, Any], source_hint: str | None = None) ->
         message=str(message),
         source=source,
         severity=normalize_severity(_pick(record, "severity")),
-        event_type=_flat(_pick(record, "event_type")),
+        # CloudTrail eventName (e.g. CreateAccessKey) is classified from the message, not used verbatim
+        event_type="api_call" if "eventName" in record and "event_type" not in record
+        else _flat(_pick(record, "event_type")),
         timestamp=_pick(record, "timestamp"),
         device_id=_flat(_pick(record, "device_id")),
         user=_flat(_pick(record, "user")),
