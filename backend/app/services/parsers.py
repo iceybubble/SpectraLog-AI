@@ -67,7 +67,7 @@ KEYWORD_RULES: list[tuple[re.Pattern[str], str, str]] = [
     (re.compile(r"permission (granted|requested)|requested permission", re.I), "permission_change", "info"),
     (re.compile(r"telnet|default credential", re.I), "iot_remote_access", "warning"),
     (re.compile(r"firmware", re.I), "firmware_change", "warning"),
-    (re.compile(r"assumerole|putbucketpolicy|attachuserpolicy|createaccesskey|(create|delete|update|attach|detach|put)\w*(user|role|policy|group|loginprofile)", re.I), "iam_change", "warning"),
+    (re.compile(r"assumerole|putbucketpolicy|\b(create|delete|update|attach|detach|put|add|remove)(user|role|group|policy|accesskey|loginprofile)\w*", re.I), "iam_change", "warning"),
     (re.compile(r"getobject|download|exfil|upload", re.I), "data_transfer", "info"),
     (re.compile(r"connect(ion|ed)? to|outbound|dns query|tcp|udp", re.I), "network", "info"),
     (re.compile(r"process|exec|spawn|started", re.I), "process", "info"),
