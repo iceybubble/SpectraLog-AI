@@ -6,7 +6,7 @@ from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
 from typing import Any
 
-from .utils import LOG_SEVERITY_LEVEL, is_public_ip, parse_ts
+from .utils import LOG_SEVERITY_LEVEL, is_public_ip, parse_ts, to_float
 
 FEATURES = [
     "off_hours",
@@ -107,7 +107,7 @@ def featurize(logs: list[dict[str, Any]], context: list[dict[str, Any]] | None =
         hour = int((ts % 86400) // 3600)
         text = f"{log.get('message', '')} {log.get('event_type', '')}"
         meta = log.get("metadata") or {}
-        bytes_out = float(meta.get("bytes_out") or meta.get("bytes") or 0)
+        bytes_out = to_float(meta.get("bytes_out") or meta.get("bytes"))
         port = meta.get("dest_port") or meta.get("port")
         user = log.get("user")
         devices = {d for t, d in user_devices.get(user or "", []) if ts - 86400 <= t <= ts} if user else set()

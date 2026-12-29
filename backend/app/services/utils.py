@@ -4,6 +4,13 @@ from datetime import datetime, timezone
 from typing import Any
 
 
+def to_float(value: Any, default: float = 0.0) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 

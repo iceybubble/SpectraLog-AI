@@ -6,7 +6,7 @@ from typing import Any
 
 from ..storage.base import Repository
 from .ml import AnomalyEngine
-from .utils import ALERT_SEVERITY_LEVEL, SOURCE_LABELS, parse_ts
+from .utils import ALERT_SEVERITY_LEVEL, SOURCE_LABELS, parse_ts, to_float
 
 # event_type -> (title, severity, category, mitre, min_count)
 RULES: dict[str, tuple[str, str, str, list[str], int]] = {
@@ -123,7 +123,7 @@ def detect(logs: list[dict[str, Any]], engine: AnomalyEngine, context: list[dict
     for log in logs:
         rule = log.get("event_type")
         meta = log.get("metadata") or {}
-        if rule == "data_transfer" and float(meta.get("bytes_out") or meta.get("bytes") or 0) >= EXFIL_BYTES:
+        if rule == "data_transfer" and to_float(meta.get("bytes_out") or meta.get("bytes")) >= EXFIL_BYTES:
             groups[("exfiltration", _key(log, False))].append(log)
         elif rule in RULES:
             groups[(rule, _key(log, rule in ("auth_failure", "port_scan")))].append(log)
