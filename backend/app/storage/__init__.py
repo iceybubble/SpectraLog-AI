@@ -31,6 +31,8 @@ class HybridRepository(Repository):
 
     def index(self, collection: str, doc: dict[str, Any]) -> None:
         self._r(collection).index(collection, doc)
+        if collection == "cases":
+            self.es.mirror_case(doc)
 
     def bulk_index(self, collection: str, docs: list[dict[str, Any]]) -> None:
         self._r(collection).bulk_index(collection, docs)
@@ -42,10 +44,16 @@ class HybridRepository(Repository):
         return self._r(collection).mget(collection, ids)
 
     def update(self, collection: str, doc_id: str, patch: dict[str, Any]) -> dict[str, Any] | None:
-        return self._r(collection).update(collection, doc_id, patch)
+        doc = self._r(collection).update(collection, doc_id, patch)
+        if collection == "cases":
+            self.es.mirror_case(doc)
+        return doc
 
     def push(self, collection: str, doc_id: str, field: str, value: Any, patch: dict[str, Any] | None = None):
-        return self.mongo.push(collection, doc_id, field, value, patch)
+        doc = self.mongo.push(collection, doc_id, field, value, patch)
+        if collection == "cases":
+            self.es.mirror_case(self.mongo.get(collection, doc_id))
+        return doc
 
     def search(self, collection: str, **kwargs: Any) -> tuple[list[dict[str, Any]], int]:
         return self._r(collection).search(collection, **kwargs)

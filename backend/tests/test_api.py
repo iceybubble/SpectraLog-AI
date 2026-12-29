@@ -52,3 +52,23 @@ def test_threat_map_assets_and_copilot(client):
     assert assets and {"hostname", "risk", "status", "last_seen"} <= set(assets[0])
     q = client.post("/api/v1/copilot/query", json={"question": "critical windows logs in the last 7 days"}).json()
     assert q["query"]["filters"] == {"source": ["windows"], "severity": ["critical"]}
+
+
+def test_cases_mirrored_to_elasticsearch(client):
+    from app.storage import get_repository
+
+    cid = client.post("/api/v1/cases/", json={"title": "mirror", "description": "d"}).json()["case"]["case_id"]
+    client.post(f"/api/v1/cases/{cid}/notes", json={"content": "n"})
+    es = get_repository().es
+    doc = es.es.get(index=es.prefix + "cases-spectralog", id=cid)["_source"]
+    assert doc["title"] == "mirror" and len(doc["notes"]) == 1
+
+
+def test_lime_sequence_and_last_night(client):
+    aid = client.get("/api/v1/alerts", params={"limit": 1}).json()["items"][0]["id"]
+    xai = client.get(f"/api/v1/xai/explain/{aid}", params={"refresh": True}).json()
+    assert xai["lime"] and {"name", "weight"} <= set(xai["lime"][0])
+    seq = client.get("/api/v1/alerts", params={"search": "Multi-stage attack sequence", "limit": 5}).json()
+    assert seq["total"] >= 1
+    q = client.post("/api/v1/copilot/query", json={"question": "Show suspicious activity from last night"}).json()
+    assert q["query"]["start"] and q["query"]["end"] and q["query"]["filters"]["severity"]

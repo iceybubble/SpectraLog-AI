@@ -55,6 +55,7 @@ MAPPINGS: dict[str, dict[str, Any]] = {
 MAX_RESULT_WINDOW = 10_000  # Elasticsearch index.max_result_window default
 ES_COLLECTIONS = ("logs", "alerts")
 INDEX_NAMES = {"logs": "logs-spectralog", "alerts": "alerts-spectralog"}
+CASES_INDEX = "cases-spectralog"  # read-only projection of MongoDB cases for Kibana
 
 
 class ElasticsearchRepository(Repository):
@@ -94,6 +95,17 @@ class ElasticsearchRepository(Repository):
             name = self._index(collection)
             if not self.es.indices.exists(index=name):
                 self.es.indices.create(index=name, mappings=MAPPINGS[collection])
+        cases = self.prefix + CASES_INDEX
+        if not self.es.indices.exists(index=cases):
+            self.es.indices.create(index=cases, mappings={"properties": {
+                "timestamp": {"type": "date"}, "updated_at": {"type": "date"},
+                "status": {"type": "keyword"}, "priority": {"type": "keyword"}, "assigned_to": {"type": "keyword"},
+                "alert_ids": {"type": "keyword"}, "title": {"type": "text"}, "notes": {"type": "object", "enabled": False}}})
+
+    def mirror_case(self, doc: dict[str, Any] | None) -> None:
+        if doc:
+            body = {k: v for k, v in doc.items() if k != "_id"}
+            self.es.index(index=self.prefix + CASES_INDEX, id=doc["id"], document=body)
 
     def _index(self, collection: str) -> str:
         if collection not in ES_COLLECTIONS:
@@ -206,6 +218,7 @@ class ElasticsearchRepository(Repository):
     def drop_indices(self) -> None:
         for collection in ES_COLLECTIONS:
             self.es.options(ignore_status=404).indices.delete(index=self._index(collection))
+        self.es.options(ignore_status=404).indices.delete(index=self.prefix + CASES_INDEX)
 
     def close(self) -> None:
         self.es.close()
