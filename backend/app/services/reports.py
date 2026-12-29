@@ -62,8 +62,7 @@ def to_json(report: dict[str, Any]) -> bytes:
 
 
 def _cell(value: Any) -> Any:
-    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "	", "
-"):
+    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "	", ""):
         return "'" + value  # neutralise spreadsheet formulas from attacker-controlled log text
     return value
 
