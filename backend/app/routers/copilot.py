@@ -80,8 +80,11 @@ def generate_report(body: ReportRequest, r=Depends(repo), user=Depends(require("
     fmt = body.format.lower()
     if fmt not in reports.RENDERERS:
         raise HTTPException(400, f"format must be one of {list(reports.RENDERERS)}")
-    rep = reports.build(r, alert_ids=body.alert_ids, case_id=body.case_id, title=body.title,
-                        generated_by=user["username"])
+    try:
+        rep = reports.build(r, alert_ids=body.alert_ids, case_id=body.case_id, title=body.title,
+                            generated_by=user["username"])
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
     render, media = reports.RENDERERS[fmt]
     audit(user, "report.export", rep["report_id"], {"format": fmt, "alerts": len(rep["findings"])})
     return Response(render(rep), media_type=media,

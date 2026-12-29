@@ -15,8 +15,10 @@ MAX_LOGS = 500
 def build(repo: Repository, *, alert_ids: list[str] | None = None, case_id: str | None = None,
           title: str | None = None, generated_by: str = "system") -> dict[str, Any]:
     case = repo.get("cases", case_id) if case_id else None
+    if case_id and not case:
+        raise LookupError(f"Case {case_id} not found")
     ids = list(dict.fromkeys((alert_ids or []) + ((case or {}).get("alert_ids") or [])))
-    if not ids:
+    if not ids and not case_id:
         ids = [a["id"] for a in repo.search("alerts", filters={"severity": ["critical", "high"]}, limit=20)[0]]
     alerts = repo.mget("alerts", ids)
     log_ids = list(dict.fromkeys(i for a in alerts for i in a.get("related_logs", [])))[:MAX_LOGS]
@@ -60,7 +62,8 @@ def to_json(report: dict[str, Any]) -> bytes:
 
 
 def _cell(value: Any) -> Any:
-    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "	", ""):
+    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "	", "
+"):
         return "'" + value  # neutralise spreadsheet formulas from attacker-controlled log text
     return value
 
