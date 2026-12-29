@@ -18,11 +18,12 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
     "viewer": {"logs:read", "alerts:read", "dashboard:read", "cases:read"},
     "analyst": {"logs:read", "alerts:read", "dashboard:read", "cases:read", "alerts:write", "cases:write",
                 "ingest:write", "evidence:read", "copilot:use", "reports:export"},
+    "collector": {"ingest:write"},
     "admin": {"*"},
 }
 ROLES = tuple(ROLE_PERMISSIONS)
 ANONYMOUS = {"username": "anonymous", "role": "admin", "full_name": "Auth disabled"}
-COLLECTOR = {"username": "collector", "role": "analyst", "full_name": "API-key collector"}
+COLLECTOR = {"username": "collector", "role": "collector", "full_name": "API-key collector"}
 
 bearer = HTTPBearer(auto_error=False)
 
