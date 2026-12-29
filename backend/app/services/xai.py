@@ -50,6 +50,21 @@ def _display(name: str, value: float) -> str | float:
     return round(float(value), 3)
 
 
+def _lime_values(engine: AnomalyEngine, x: np.ndarray, samples: int = 400, seed: int = 0) -> np.ndarray:
+    """LIME-style local surrogate: switch random feature subsets to the baseline, fit a weighted linear model."""
+    from sklearn.linear_model import Ridge
+
+    rng = np.random.default_rng(seed)
+    baseline = np.asarray(engine.baseline, dtype=float)
+    masks = rng.integers(0, 2, size=(samples, len(x)))
+    masks[0] = 1
+    X = np.where(masks == 1, x, baseline)
+    y = engine.score_matrix(X)
+    distance = 1 - masks.mean(axis=1)
+    weights = np.exp(-(distance ** 2) / 0.25 ** 2)
+    return Ridge(alpha=1.0).fit(masks, y, sample_weight=weights).coef_
+
+
 def explain_vector(engine: AnomalyEngine, x: np.ndarray, top_k: int = 6) -> dict[str, Any]:
     score = float(engine.score_matrix(x.reshape(1, -1))[0]) if engine.is_trained else 0.0
     method = "rules"
@@ -73,7 +88,12 @@ def explain_vector(engine: AnomalyEngine, x: np.ndarray, top_k: int = 6) -> dict
             "impact": round(impact, 3),
             "explanation": _describe(FEATURES[i], x[i], impact),
         })
-    return {"score": round(score, 4), "method": method, "features": features}
+    lime = []
+    if engine.is_trained:
+        coef = _lime_values(engine, x)
+        lime = [{"name": FEATURES[i], "weight": round(float(coef[i]), 4)}
+                for i in np.argsort(-np.abs(coef))[:top_k]]
+    return {"score": round(score, 4), "method": method, "features": features, "lime": lime}
 
 
 def explain_logs(engine: AnomalyEngine, logs: list[dict[str, Any]], context: list[dict[str, Any]] | None = None,
@@ -107,6 +127,7 @@ def to_api(alert: dict[str, Any], explanation: dict[str, Any]) -> dict[str, Any]
         "confidence": float(alert.get("confidence") or explanation.get("score") or 0.0),
         "reasoning": build_reasoning(alert, explanation),
         "method": explanation.get("method"),
+        "lime": explanation.get("lime", []),
     }
 
 
