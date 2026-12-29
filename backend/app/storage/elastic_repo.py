@@ -175,7 +175,7 @@ class ElasticsearchRepository(Repository):
         if limit <= 0:  # past the window: report the total without fetching hits
             res = self.es.search(index=self._index(collection), query=self._query(collection, filters, text, start, end),
                                  size=0, track_total_hits=True)
-            return [], res["hits"]["total"]["value"]
+            return [], min(res["hits"]["total"]["value"], MAX_RESULT_WINDOW)
         res = self.es.search(
             index=self._index(collection),
             query=self._query(collection, filters, text, start, end),
@@ -185,7 +185,7 @@ class ElasticsearchRepository(Repository):
             track_total_hits=True,
         )
         hits = res["hits"]
-        return [h["_source"] for h in hits["hits"]], hits["total"]["value"]
+        return [h["_source"] for h in hits["hits"]], min(hits["total"]["value"], MAX_RESULT_WINDOW)
 
     def count(self, collection: str, filters: Filters | None = None) -> int:
         query = self._query(collection, filters, None, None, None)
