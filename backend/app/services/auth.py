@@ -54,6 +54,27 @@ def public_user(user: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def check_auth_settings() -> None:
+    """Refuse to run with published defaults once authentication is turned on."""
+    s = get_settings()
+    if not s.auth_enabled:
+        return
+    defaults = type(s).model_fields
+    weak = [name for name in ("jwt_secret", "admin_password", "analyst_password", "viewer_password")
+            if getattr(s, name) == defaults[name].default]
+    if weak:
+        raise RuntimeError("SPECTRALOG_AUTH_ENABLED=true requires non-default values for: "
+                           + ", ".join(f"SPECTRALOG_{n.upper()}" for n in weak))
+    repo = get_repository()
+    for username, password in (("admin", defaults["admin_password"].default),
+                               ("analyst", defaults["analyst_password"].default),
+                               ("viewer", defaults["viewer_password"].default)):
+        user = repo.get("users", username)
+        if user and verify_password(password, user.get("password_hash", "")):
+            new = getattr(s, f"{username}_password")
+            repo.update("users", username, {"password_hash": hash_password(new)})
+
+
 def ensure_default_users() -> None:
     s = get_settings()
     repo = get_repository()

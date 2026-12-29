@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import __version__
 from .config import get_settings
 from .routers import alerts, auth, cases, copilot, correlation, dashboard, ingest, intel, logs, system, xai
-from .services.auth import ensure_default_users
+from .services.auth import check_auth_settings, ensure_default_users
 from .services.ml import get_engine
 from .services.pipeline import ensure_model
 from .services.seeding import seed
@@ -28,6 +28,7 @@ async def lifespan(_app: FastAPI):
              settings.mongodb_uri.split("@")[-1])
     repo.connect(settings.elasticsearch_wait_seconds)  # raises -> server does not start without the datastores
     ensure_default_users()
+    check_auth_settings()
     get_engine().load()
     if settings.seed_demo_data:
         result = seed(repo, settings.seed_log_count, settings.seed_days)
