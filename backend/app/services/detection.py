@@ -5,6 +5,7 @@ from collections import defaultdict
 from typing import Any
 
 from ..storage.base import Repository
+from . import sequence
 from .ml import AnomalyEngine
 from .utils import ALERT_SEVERITY_LEVEL, SOURCE_LABELS, parse_ts, to_float
 
@@ -145,6 +146,18 @@ def detect(logs: list[dict[str, Any]], engine: AnomalyEngine, context: list[dict
             members = window
         alerts.append(_make_alert(rule, key, members, title, severity, category, mitre, scores))
         covered.update(log["id"] for log in members)
+
+    batch_devices = {log.get("device_id") for log in logs}
+    categories = {rule: spec[2] for rule, spec in RULES.items()}
+    for chain in sequence.find_chains(list(pool.values()), categories):
+        if chain["device"] not in batch_devices:
+            continue
+        alert = _make_alert("attack_sequence", chain["device"], chain["logs"], "Multi-stage attack sequence",
+                            "critical", "attack_chain", ["Kill chain: " + " -> ".join(chain["stages"])], scores)
+        alert["sequence_rarity"] = chain["rarity"]
+        alert["kill_chain"] = chain["stages"]
+        alert["description"] += f" Kill-chain progression: {' -> '.join(chain['stages'])} (Markov rarity {chain['rarity']})."
+        alerts.append(alert)
 
     anomalies: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for log, s in zip(logs, scored):
