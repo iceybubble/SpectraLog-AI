@@ -172,8 +172,10 @@ class ElasticsearchRepository(Repository):
         offset: int = 0,
     ) -> tuple[list[dict[str, Any]], int]:
         limit = min(limit, MAX_RESULT_WINDOW - offset)
-        if limit <= 0:
-            return [], 0
+        if limit <= 0:  # past the window: report the total without fetching hits
+            res = self.es.search(index=self._index(collection), query=self._query(collection, filters, text, start, end),
+                                 size=0, track_total_hits=True)
+            return [], res["hits"]["total"]["value"]
         res = self.es.search(
             index=self._index(collection),
             query=self._query(collection, filters, text, start, end),
