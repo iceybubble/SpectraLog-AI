@@ -59,9 +59,23 @@ def to_json(report: dict[str, Any]) -> bytes:
     return json.dumps(report, indent=2, default=str).encode()
 
 
+def _cell(value: Any) -> Any:
+    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "	", ""):
+        return "'" + value  # neutralise spreadsheet formulas from attacker-controlled log text
+    return value
+
+
+class _SafeWriter:
+    def __init__(self, buf: io.StringIO):
+        self._w = csv.writer(buf)
+
+    def writerow(self, row: list[Any]) -> None:
+        self._w.writerow([_cell(v) for v in row])
+
+
 def to_csv(report: dict[str, Any]) -> bytes:
     buf = io.StringIO()
-    w = csv.writer(buf)
+    w = _SafeWriter(buf)
     w.writerow(["section", "timestamp", "id", "severity", "source", "device", "user", "ip", "event", "detail",
                 "sha256"])
     for f in report["findings"]:
