@@ -15,7 +15,8 @@ COLLECTORS = {"windows": "winlogbeat", "server": "filebeat", "android": "python-
 
 
 def seed(repo: Repository, count: int = 1500, days: int = 7, force: bool = False) -> dict[str, Any]:
-    if repo.count("logs") and not force:
+    existing = repo.count("logs")
+    if existing and not force:
         return {"seeded": False, "reason": "logs index is not empty"}
     data = demo.generate(count, days)
     records = [r for r, _ in data]
@@ -32,7 +33,8 @@ def seed(repo: Repository, count: int = 1500, days: int = 7, force: bool = False
     for i in range(0, len(logs), 500):
         alerts += detection.persist(repo, detection.detect(logs[i:i + 500], engine, logs))
     alerts = repo.search("alerts", limit=1000)[0]
-    _demo_workflow(repo, alerts)
+    if not existing:  # never touch triage state of real investigations
+        _demo_workflow(repo, alerts)
     log.info("Seeded %d logs in %d sealed batches, %d alerts", len(logs), batches, len(alerts))
     return {"seeded": True, "logs": len(logs), "batches": batches, "alerts": len(alerts)}
 
