@@ -1,4 +1,5 @@
 import re
+import re
 import time
 from typing import Any
 
@@ -27,7 +28,8 @@ class MongoRepository(Repository):
             except Exception as exc:
                 last_error = exc
                 time.sleep(2)
-        raise ConnectionError(f"MongoDB at {self.uri} is not reachable: {last_error}")
+        safe_uri = re.sub(r"//[^@/]*@", "//***@", self.uri)
+        raise ConnectionError(f"MongoDB at {safe_uri} is not reachable: {last_error}")
 
     def ensure_indices(self) -> None:
         for name in MONGO_COLLECTIONS:
