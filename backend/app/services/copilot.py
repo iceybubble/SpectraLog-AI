@@ -96,17 +96,22 @@ def parse_question(question: str) -> dict[str, Any]:
     users = [u for u in USER_RE.findall(q) if u.lower() not in ("the", "a", "an", "ip")]
     if users:
         filters["user"] = users
-    start = None
+    if collection == "logs" and "severity" not in filters and re.search(r"suspicious|anomal|malicious|unusual", low):
+        filters["severity"] = ["warning", "error", "critical"]
+    start = end = None
+    midnight = utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
     m = TIME_RE.search(low)
-    if m:
+    if re.search(r"last night|overnight|tonight", low):
+        start, end = iso(midnight - timedelta(hours=6)), iso(midnight + timedelta(hours=6))
+    elif m:
         n = int(m.group(1) or 1)
         unit = {"minute": "minutes", "hour": "hours", "day": "days", "week": "weeks"}[m.group(2)]
         start = iso(utcnow() - timedelta(**{unit: n}))
     elif "today" in low:
-        start = iso(utcnow().replace(hour=0, minute=0, second=0, microsecond=0))
+        start = iso(midnight)
     elif "yesterday" in low:
-        start = iso(utcnow() - timedelta(days=1))
-    return {"collection": collection, "filters": filters, "start": start, "end": None, "text": None}
+        start, end = iso(midnight - timedelta(days=1)), iso(midnight)
+    return {"collection": collection, "filters": filters, "start": start, "end": end, "text": None}
 
 
 def llm_enabled() -> bool:
