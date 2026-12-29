@@ -1,0 +1,50 @@
+# Optional Docker deployment (the primary target is native Windows - see deploy/windows/).
+#   docker compose up -d        -> API :8000, Elasticsearch :9200, Kibana :5601, MongoDB :27017, Logstash :5044
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms1g -Xmx1g
+    ports: ["9200:9200"]
+    volumes: [esdata:/usr/share/elasticsearch/data]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200/_cluster/health | grep -qE 'green|yellow'"]
+      interval: 10s
+      retries: 30
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.15.3
+    environment: [ELASTICSEARCH_HOSTS=http://elasticsearch:9200]
+    ports: ["5601:5601"]
+    depends_on: [elasticsearch]
+
+  mongodb:
+    image: mongo:7
+    ports: ["27017:27017"]   # connect MongoDB Compass to mongodb://localhost:27017
+    volumes: [mongodata:/data/db]
+
+  backend:
+    build: ./backend
+    environment:
+      - SPECTRALOG_ELASTICSEARCH_URL=http://elasticsearch:9200
+      - SPECTRALOG_MONGODB_URI=mongodb://mongodb:27017
+      - SPECTRALOG_ELASTICSEARCH_WAIT_SECONDS=180
+    ports: ["8000:8000"]
+    volumes: [models:/app/data]
+    depends_on:
+      elasticsearch: { condition: service_healthy }
+      mongodb: { condition: service_started }
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:8.15.3
+    environment: [SPECTRALOG_API=http://backend:8000, xpack.monitoring.enabled=false]
+    volumes: ["./deploy/logstash/pipeline:/usr/share/logstash/pipeline:ro"]
+    ports: ["5044:5044", "5514:5514/udp", "8080:8080"]
+    depends_on: [backend]
+
+volumes:
+  esdata:
+  mongodata:
+  models:

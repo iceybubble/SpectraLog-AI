@@ -1,0 +1,14 @@
+# Winlogbeat on Windows endpoints/servers -> Logstash (deploy/logstash/pipeline/spectralog.conf)
+winlogbeat.event_logs:
+  - name: Security
+    event_id: 4624, 4625, 4634, 4648, 4672, 4688, 4697, 4698, 4720, 4732, 4740, 1102
+  - name: System
+    event_id: 7045
+  - name: Microsoft-Windows-PowerShell/Operational
+  - name: Microsoft-Windows-Sysmon/Operational
+    ignore_older: 72h
+
+output.logstash:
+  hosts: ["localhost:5044"]
+
+logging.level: info

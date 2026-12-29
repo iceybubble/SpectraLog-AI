@@ -1,0 +1,21 @@
+# Filebeat for server / mobile / IoT log files -> Logstash
+filebeat.inputs:
+  - type: filestream
+    id: linux-auth
+    paths: ["/var/log/auth.log", "/var/log/secure", "/var/log/syslog"]
+    fields: { spectralog_source: server }
+  - type: filestream
+    id: web-access
+    paths: ["/var/log/nginx/access.log", "/var/log/apache2/access.log", "C:/inetpub/logs/LogFiles/*/*.log"]
+    fields: { spectralog_source: server }
+  - type: filestream
+    id: android-logcat
+    paths: ["C:/SpectraLog/collect/android/*.log"]
+    fields: { spectralog_source: android }
+  - type: filestream
+    id: iot
+    paths: ["C:/SpectraLog/collect/iot/*.log"]
+    fields: { spectralog_source: iot }
+
+output.logstash:
+  hosts: ["localhost:5044"]
