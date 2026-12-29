@@ -5,6 +5,7 @@ from pydantic import BaseModel
 
 from ..deps import build_filters, repo
 from ..schemas import CaseCreate, CaseNoteCreate, paginate
+from ..config import get_settings
 from ..services.auth import audit, require
 from ..services.utils import new_id, now_iso
 
@@ -19,6 +20,11 @@ class CaseUpdate(BaseModel):
     assignee: str | None = None
 
 
+def _author(user: dict[str, Any], claimed: str | None) -> str:
+    """With auth on, the author is the authenticated user; otherwise trust the UI-supplied name."""
+    return user["username"] if get_settings().auth_enabled else (claimed or user["username"])
+
+
 @router.post("/")
 def create_case(body: CaseCreate, r=Depends(repo), user=Depends(require("cases:write"))) -> dict[str, Any]:
     case_id = new_id("CASE").upper()
@@ -28,7 +34,7 @@ def create_case(body: CaseCreate, r=Depends(repo), user=Depends(require("cases:w
         "title": body.title, "description": body.description, "status": "open",
         "severity": body.severity or (max((a["severity"] for a in alerts),
                                           key=["low", "medium", "high", "critical"].index, default="medium")),
-        "created_by": body.created_by or user["username"], "alert_ids": [a["id"] for a in alerts], "notes": [],
+        "created_by": _author(user, body.created_by), "alert_ids": [a["id"] for a in alerts], "notes": [],
     }
     r.index("cases", case)
     for a in alerts:
@@ -73,7 +79,7 @@ def update_case(case_id: str, body: CaseUpdate, r=Depends(repo), user=Depends(re
 def add_note(case_id: str, body: CaseNoteCreate, r=Depends(repo), user=Depends(require("cases:write"))
              ) -> dict[str, Any]:
     _case(r, case_id)
-    note = {"id": new_id("note"), "content": body.content, "created_by": body.created_by or user["username"],
+    note = {"id": new_id("note"), "content": body.content, "created_by": _author(user, body.created_by),
             "timestamp": now_iso()}
     r.push("cases", case_id, "notes", note, {"updated_at": now_iso()})
     audit(user, "case.note", case_id)
