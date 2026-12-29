@@ -3,6 +3,8 @@ from typing import Any
 
 from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Request, UploadFile
 
+from fastapi.concurrency import run_in_threadpool
+
 from ..deps import repo
 from ..schemas import IngestRequest
 from ..services.auth import audit, require
@@ -35,7 +37,7 @@ async def ingest_raw(request: Request, format: str | None = None, source: str | 
     text = (await request.body()).decode("utf-8", errors="replace")
     lines = [line for line in text.splitlines() if line.strip()]
     _check(lines)
-    result = ingest(r, lines, collector=collector or "raw-http", fmt=format, source=source)
+    result = await run_in_threadpool(ingest, r, lines, collector=collector or "raw-http", fmt=format, source=source)
     audit(user, "ingest.raw", result["batch_id"], {"accepted": result["accepted"]})
     return result
 
@@ -52,7 +54,8 @@ async def ingest_file(file: UploadFile = File(...), format: str | None = Form(No
     else:
         records = [line for line in text.splitlines() if line.strip()]
     _check(records)
-    result = ingest(r, records, collector=f"upload:{file.filename}", fmt=format, source=source)
+    result = await run_in_threadpool(ingest, r, records, collector=f"upload:{file.filename}", fmt=format,
+                                     source=source)
     audit(user, "ingest.file", result["batch_id"], {"file": file.filename, "accepted": result["accepted"]})
     return result
 
