@@ -74,7 +74,7 @@ def ml_status(_=Depends(require("alerts:read"))) -> dict[str, Any]:
 
 
 @router.post("/ml/train")
-def ml_train(sample: int = Query(10_000, ge=50, le=50_000), r=Depends(repo), user=Depends(require("ml:train"))
+def ml_train(sample: int = Query(10_000, ge=50, le=10_000), r=Depends(repo), user=Depends(require("ml:train"))
              ) -> dict[str, Any]:
     logs, _n = r.search("logs", limit=sample)
     try:

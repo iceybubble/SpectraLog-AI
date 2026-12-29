@@ -52,6 +52,7 @@ MAPPINGS: dict[str, dict[str, Any]] = {
     },
 }
 
+MAX_RESULT_WINDOW = 10_000  # Elasticsearch index.max_result_window default
 ES_COLLECTIONS = ("logs", "alerts")
 INDEX_NAMES = {"logs": "logs-spectralog", "alerts": "alerts-spectralog"}
 
@@ -170,6 +171,9 @@ class ElasticsearchRepository(Repository):
         limit: int = 20,
         offset: int = 0,
     ) -> tuple[list[dict[str, Any]], int]:
+        limit = min(limit, MAX_RESULT_WINDOW - offset)
+        if limit <= 0:
+            return [], 0
         res = self.es.search(
             index=self._index(collection),
             query=self._query(collection, filters, text, start, end),
